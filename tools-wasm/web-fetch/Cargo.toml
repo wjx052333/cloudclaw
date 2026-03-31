@@ -1,0 +1,12 @@
+[package]
+name    = "web-fetch"
+version = "0.1.0"
+edition = "2021"
+
+# Compile as C dynamic library (required for WASM tools)
+[lib]
+crate-type = ["cdylib"]
+name       = "web_fetch"
+
+[dependencies]
+# No dependencies — WASM tools access external resources via Host Functions, not std networking
