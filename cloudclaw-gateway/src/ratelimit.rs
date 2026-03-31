@@ -44,9 +44,8 @@ pub async fn check_rate_limit(
         .unwrap_or(1);  // Redis 不可用时降级为允许（fail open）
 
     if count as u64 > max_requests_per_min {
-        // 计算下一个窗口开始时间（距最早请求 60s 后）
-        let retry_after_ms = 60_000u64.saturating_sub((now_ms - window_start_ms) as u64);
-        Err(retry_after_ms)
+        // 保守返回 60s：精确计算需要 ZRANGE 查最早请求时间戳，M2 再优化
+        Err(60_000u64)
     } else {
         Ok(())
     }
@@ -68,21 +67,11 @@ mod tests {
 
     #[test]
     fn test_rate_limit_exceeded_returns_retry_after() {
-        // count > max → Err(retry_after_ms)
         let max: u64 = 5;
         let count: u64 = 6;
-        let now_ms: i64 = 1_000_000;
-        let window_start_ms: i64 = now_ms - 60_000;
-        // 重现 check_rate_limit 中的判断逻辑
-        let result: Result<(), u64> = if count > max {
-            let retry_after = 60_000u64.saturating_sub((now_ms - window_start_ms) as u64);
-            Err(retry_after)
-        } else {
-            Ok(())
-        };
+        let result: Result<(), u64> = if count > max { Err(60_000u64) } else { Ok(()) };
         assert!(result.is_err());
-        // retry_after_ms = 60000 - (1000000 - 940000) = 60000 - 60000 = 0
-        assert_eq!(result.unwrap_err(), 0);
+        assert_eq!(result.unwrap_err(), 60_000);
     }
 
     #[test]
