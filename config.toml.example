@@ -1,0 +1,18 @@
+[server]
+bind = "0.0.0.0:8080"
+body_limit_bytes = 65536
+timeout_secs = 30
+
+[database]
+url = "postgres://cloudclaw:cloudclaw_dev@localhost:5432/cloudclaw"
+max_connections = 8
+
+[redis]
+url = "redis://localhost:6379"
+
+[auth]
+public_key_path = "keys/ec_public.pem"
+
+[ratelimit]
+per_tenant_rpm = 100
+global_rpm = 10000
