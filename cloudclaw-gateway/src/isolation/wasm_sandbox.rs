@@ -84,6 +84,8 @@ impl WasmSandbox {
             ENGINE.increment_epoch();
         }
 
+        // M2: return value (packed ptr<<32|len) is not decoded here — M3 will read
+        // WASM linear memory and deserialize the JSON result at this address.
         let _result = func
             .call(&mut store, (0, 0))
             .map_err(|e| {
