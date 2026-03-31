@@ -1,0 +1,15 @@
+[package]
+name    = "cloudclaw-gateway"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "cloudclaw-gateway"
+path = "src/main.rs"
+
+[dependencies]
+cloudclaw-core = { path = "../cloudclaw-core" }
+tokio          = { workspace = true }
+anyhow         = { workspace = true }
+tracing        = { workspace = true }
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
