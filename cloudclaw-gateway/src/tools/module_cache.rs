@@ -9,15 +9,14 @@ pub static MODULE_CACHE: LazyLock<DashMap<String, Arc<Module>>> =
 
 pub fn load_module(name: &str, wasm_bytes: &[u8]) -> anyhow::Result<Arc<Module>> {
     use crate::isolation::engine::ENGINE;
-    // Check cache first
-    if let Some(entry) = MODULE_CACHE.get(name) {
-        return Ok(Arc::clone(&*entry));
-    }
-    // Compile module (expensive — only happens once per tool name)
-    let module = Arc::new(Module::new(&ENGINE, wasm_bytes)?);
-    MODULE_CACHE.insert(name.to_string(), Arc::clone(&module));
-    tracing::info!(tool = name, "WASM module compiled and cached");
-    Ok(module)
+    // DashMap::entry provides atomic check-then-insert, avoiding concurrent double-compile
+    let entry = MODULE_CACHE.entry(name.to_string())
+        .or_try_insert_with(|| -> anyhow::Result<Arc<Module>> {
+            let module = Arc::new(Module::new(&ENGINE, wasm_bytes)?);
+            tracing::info!(tool = name, "WASM module compiled and cached");
+            Ok(module)
+        })?;
+    Ok(Arc::clone(&*entry))
 }
 
 pub fn get_cached_module(name: &str) -> Option<Arc<Module>> {
