@@ -49,7 +49,14 @@ tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
 bytes    = "1"
 num_cpus = "1"
 
+# 隔离层
+wasmtime    = { workspace = true }
+landlock    = { workspace = true }
+dashmap     = { workspace = true }
+async-trait = { workspace = true }
+
 [dev-dependencies]
 tokio = { workspace = true }
 p256  = { version = "0.13", features = ["pkcs8", "pem"] }
 rand  = "0.8"
+wat   = "1"

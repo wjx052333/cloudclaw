@@ -62,3 +62,28 @@ pub struct ApiError {
     pub code:    String,
     pub message: String,
 }
+
+/// 工具执行上下文（每次工具调用传入 WASM 沙箱）
+#[derive(Debug, Clone)]
+pub struct ToolContext {
+    pub tenant_id:      TenantId,
+    /// 允许工具发起 HTTP 请求的域名白名单（空列表 = 禁止全部）
+    pub http_allowlist: Vec<String>,
+}
+
+/// 工具执行结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolResult {
+    pub output:  serde_json::Value,  // 工具输出（任意 JSON）
+    pub success: bool,
+    pub error:   Option<String>,
+}
+
+impl ToolResult {
+    pub fn ok(output: serde_json::Value) -> Self {
+        Self { output, success: true, error: None }
+    }
+    pub fn err(msg: impl Into<String>) -> Self {
+        Self { output: serde_json::Value::Null, success: false, error: Some(msg.into()) }
+    }
+}
