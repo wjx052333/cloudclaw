@@ -17,6 +17,12 @@ impl std::fmt::Display for TenantId {
     }
 }
 
+impl Default for TenantId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// 会话 ID
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SessionId(pub String);
@@ -51,7 +57,7 @@ pub struct JwtClaims {
 }
 
 /// API 错误响应格式
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiError {
     pub code:    String,
     pub message: String,
