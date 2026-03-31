@@ -37,7 +37,7 @@ CREATE INDEX sessions_tenant_idx ON sessions(tenant_id);
 -- 审计日志表
 CREATE TABLE IF NOT EXISTS audit_logs (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id    UUID NOT NULL,
+    tenant_id    UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     event_type   TEXT NOT NULL,
     tool_name    TEXT,
     args_hash    TEXT,
@@ -50,13 +50,14 @@ CREATE INDEX audit_logs_tenant_ts_idx ON audit_logs(tenant_id, ts DESC);
 -- 失败任务表（DLQ 持久化）
 CREATE TABLE IF NOT EXISTS failed_tasks (
     id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id      UUID NOT NULL,
+    tenant_id      UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     session_id     TEXT,
     message_json   JSONB NOT NULL,
     error_message  TEXT NOT NULL,
     retry_count    INTEGER NOT NULL DEFAULT 0,
     failed_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX failed_tasks_tenant_idx ON failed_tasks(tenant_id);
 
 -- RLS 策略（所有租户数据表）
 ALTER TABLE sessions    ENABLE ROW LEVEL SECURITY;
@@ -65,15 +66,18 @@ ALTER TABLE failed_tasks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON sessions
     AS PERMISSIVE FOR ALL TO cloudclaw_app
-    USING (tenant_id = current_setting('app.tenant_id', true)::UUID);
+    USING (tenant_id = current_setting('app.tenant_id', true)::UUID)
+    WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::UUID);
 
 CREATE POLICY tenant_isolation ON audit_logs
     AS PERMISSIVE FOR ALL TO cloudclaw_app
-    USING (tenant_id = current_setting('app.tenant_id', true)::UUID);
+    USING (tenant_id = current_setting('app.tenant_id', true)::UUID)
+    WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::UUID);
 
 CREATE POLICY tenant_isolation ON failed_tasks
     AS PERMISSIVE FOR ALL TO cloudclaw_app
-    USING (tenant_id = current_setting('app.tenant_id', true)::UUID);
+    USING (tenant_id = current_setting('app.tenant_id', true)::UUID)
+    WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::UUID);
 
 -- 授权
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO cloudclaw_app;
