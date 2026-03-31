@@ -165,7 +165,10 @@ impl WasmSandbox {
                 };
                 let data = memory.data(&caller);
                 let start = path_ptr as usize;
-                let end   = start + path_len as usize;
+                let end   = match start.checked_add(path_len as usize) {
+                    Some(e) => e,
+                    None    => return 0,
+                };
                 if end > data.len() { return 0; }
                 let path = match std::str::from_utf8(&data[start..end]) {
                     Ok(s)  => s,
@@ -193,18 +196,27 @@ impl WasmSandbox {
                 };
                 let data = memory.data(&caller);
                 let start = url_ptr as usize;
-                let end   = start + url_len as usize;
+                let end   = match start.checked_add(url_len as usize) {
+                    Some(e) => e,
+                    None    => return 0,
+                };
                 if end > data.len() { return 0; }
                 let url = match std::str::from_utf8(&data[start..end]) {
                     Ok(s)  => s,
                     Err(_) => return 0,
                 };
                 if http_allowlist.is_empty() { return 0; }
-                if http_allowlist.iter().any(|domain| url.contains(domain.as_str())) {
-                    1
-                } else {
-                    0
-                }
+                // Extract hostname from URL to prevent bypass via query params or path
+                // e.g. "https://evil.com/?x=example.com" must NOT match allowlist "example.com"
+                let host = url.split("://").nth(1)
+                    .and_then(|rest| rest.split('/').next())
+                    .and_then(|host_port| host_port.split(':').next())
+                    .unwrap_or("");
+                // Allow if hostname exactly matches or is a subdomain of an allowlisted domain
+                let allowed = http_allowlist.iter().any(|domain| {
+                    host == domain.as_str() || host.ends_with(&format!(".{}", domain))
+                });
+                if allowed { 1 } else { 0 }
             },
         )?;
 

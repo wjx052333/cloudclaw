@@ -70,8 +70,8 @@ impl Provider for AnthropicProvider {
                         let status = resp.status();
                         let text = resp.text().await.unwrap_or_default();
                         last_err = anyhow!("Anthropic API error {status}: {text}");
-                        // 4xx: client error, don't retry
-                        if status.is_client_error() { break; }
+                        // 4xx: client error, don't retry — except 429 (rate limit) which should retry
+                        if status.is_client_error() && status != reqwest::StatusCode::TOO_MANY_REQUESTS { break; }
                         continue;
                     }
                     let api_resp: AnthropicResponse = resp.json().await
