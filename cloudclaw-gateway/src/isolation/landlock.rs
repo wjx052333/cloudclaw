@@ -7,10 +7,10 @@ pub fn tenant_sandbox_dir(tenant_id: &str) -> String {
 }
 
 /// String-only path validation (no filesystem access).
-/// Rejects paths containing ".." components to prevent traversal attacks.
 /// Callers must canonicalize paths before calling this if real FS resolution is needed.
+/// The `..` check is required: "/tmp/tenants/x/../y" starts_with "/tmp/tenants/x/"
+/// so starts_with alone is insufficient for path traversal prevention.
 pub fn validate_tenant_path(tenant_id: &str, path: &str) -> bool {
-    // Reject any path containing ".." to prevent directory traversal
     if path.contains("..") {
         return false;
     }
