@@ -54,6 +54,7 @@ wasmtime    = { workspace = true }
 landlock    = { workspace = true }
 dashmap     = { workspace = true }
 async-trait = { workspace = true }
+reqwest     = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true }
