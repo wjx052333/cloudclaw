@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod config;
 pub mod error;
+pub mod isolation;
 pub mod ratelimit;
 pub mod routes;
 

@@ -1,0 +1,118 @@
+use anyhow::Context;
+
+pub const TENANT_ROOT: &str = "/tmp/tenants";
+
+pub fn tenant_sandbox_dir(tenant_id: &str) -> String {
+    format!("{TENANT_ROOT}/{tenant_id}")
+}
+
+/// String-only path validation (no filesystem access).
+/// Rejects paths containing ".." components to prevent traversal attacks.
+/// Callers must canonicalize paths before calling this if real FS resolution is needed.
+pub fn validate_tenant_path(tenant_id: &str, path: &str) -> bool {
+    // Reject any path containing ".." to prevent directory traversal
+    if path.contains("..") {
+        return false;
+    }
+    let allowed_prefix = format!("{TENANT_ROOT}/{tenant_id}/");
+    path.starts_with(&allowed_prefix)
+}
+
+/// IMPORTANT: Do NOT call this in tests — it is irreversible for the current process.
+/// Call once at Worker process startup.
+pub fn apply_process_landlock() -> anyhow::Result<()> {
+    use landlock::{
+        Access, AccessFs, PathBeneath, PathFd, Ruleset, RulesetAttr, RulesetCreatedAttr, ABI,
+    };
+
+    std::fs::create_dir_all(TENANT_ROOT).context("cannot create /tmp/tenants")?;
+
+    let abi = ABI::V3;
+
+    let status = Ruleset::default()
+        .handle_access(AccessFs::from_all(abi))
+        .context("landlock handle_access failed")?
+        .create()
+        .context("landlock create ruleset failed")?
+        .add_rule(PathBeneath::new(
+            PathFd::new("/usr/lib").context("open /usr/lib")?,
+            AccessFs::ReadFile | AccessFs::ReadDir,
+        ))
+        .context("add rule /usr/lib")?
+        .add_rule(PathBeneath::new(
+            PathFd::new("/lib").context("open /lib")?,
+            AccessFs::ReadFile | AccessFs::ReadDir,
+        ))
+        .context("add rule /lib")?
+        .add_rule(PathBeneath::new(
+            PathFd::new("/etc/ssl").context("open /etc/ssl")?,
+            AccessFs::ReadFile | AccessFs::ReadDir,
+        ))
+        .context("add rule /etc/ssl")?
+        .add_rule(PathBeneath::new(
+            PathFd::new(TENANT_ROOT).context("open /tmp/tenants")?,
+            AccessFs::from_all(abi),
+        ))
+        .context("add rule /tmp/tenants")?
+        .restrict_self()
+        .context("landlock restrict_self failed")?;
+
+    tracing::info!(
+        "Landlock applied: {:?} (not enforced = kernel not supported)",
+        status.ruleset
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_tenant_sandbox_dir_format() {
+        let dir = tenant_sandbox_dir("550e8400-e29b-41d4-a716-446655440000");
+        assert_eq!(dir, "/tmp/tenants/550e8400-e29b-41d4-a716-446655440000");
+    }
+
+    #[test]
+    fn test_validate_tenant_path_allows_own_dir() {
+        let tid = "aaa-bbb-ccc";
+        let path = "/tmp/tenants/aaa-bbb-ccc/output.txt";
+        assert!(validate_tenant_path(tid, path));
+    }
+
+    #[test]
+    fn test_validate_tenant_path_blocks_other_tenant() {
+        let tid = "tenant-a";
+        let path = "/tmp/tenants/tenant-b/secret.txt";
+        assert!(!validate_tenant_path(tid, path));
+    }
+
+    #[test]
+    fn test_validate_tenant_path_blocks_escape() {
+        let tid = "tenant-x";
+        let path = "/tmp/tenants/tenant-x/../tenant-y/file";
+        assert!(!validate_tenant_path(tid, path));
+    }
+
+    #[test]
+    fn test_validate_tenant_path_blocks_root() {
+        let tid = "tenant-x";
+        assert!(!validate_tenant_path(tid, "/etc/passwd"));
+        assert!(!validate_tenant_path(tid, "/root/.ssh/id_rsa"));
+    }
+
+    #[test]
+    fn test_validate_tenant_path_blocks_prefix_collision() {
+        let tid = "abc";
+        let path = "/tmp/tenants/abcevil/file";
+        assert!(!validate_tenant_path(tid, path));
+    }
+
+    #[test]
+    fn test_validate_tenant_path_requires_trailing_slash() {
+        let tid = "abc";
+        let path = "/tmp/tenants/abc";
+        assert!(!validate_tenant_path(tid, path));
+    }
+}
