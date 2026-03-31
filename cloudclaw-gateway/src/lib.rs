@@ -1,7 +1,9 @@
+pub mod agent;
 pub mod auth;
 pub mod config;
 pub mod error;
 pub mod isolation;
+pub mod providers;
 pub mod ratelimit;
 pub mod tools;
 pub mod routes;
