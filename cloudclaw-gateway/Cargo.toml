@@ -9,7 +9,47 @@ path = "src/main.rs"
 
 [dependencies]
 cloudclaw-core = { path = "../cloudclaw-core" }
-tokio          = { workspace = true }
-anyhow         = { workspace = true }
-tracing        = { workspace = true }
+
+# 异步
+tokio       = { workspace = true }
+anyhow      = { workspace = true }
+serde       = { workspace = true }
+serde_json  = { workspace = true }
+thiserror   = { workspace = true }
+uuid        = { workspace = true }
+chrono      = { workspace = true }
+tracing     = { workspace = true }
+
+# HTTP
+axum            = { version = "0.8", features = ["http2", "ws", "macros"] }
+tower           = "0.5"
+tower-http      = { version = "0.6", features = ["limit", "timeout", "cors", "trace"] }
+hyper           = { version = "1", features = ["http2"] }
+hyper-util      = { version = "0.1", features = ["tokio"] }
+
+# 序列化
+toml = "0.8"
+
+# 数据库
+sqlx = { version = "0.8", features = [
+    "postgres", "runtime-tokio-rustls",
+    "uuid", "chrono", "json"
+] }
+
+# Redis
+fred = { version = "9", features = ["enable-rustls", "subscriber-client"] }
+
+# JWT (ES256)
+jsonwebtoken = "9"
+
+# 日志
 tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+
+# 工具
+bytes    = "1"
+num_cpus = "1"
+
+[dev-dependencies]
+tokio = { workspace = true }
+p256  = { version = "0.13", features = ["pkcs8", "pem"] }
+rand  = "0.8"
